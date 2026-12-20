@@ -1,93 +1,53 @@
 import { Router } from 'express'
 
 import {
-
   obtenerReservas,
   registrarReserva,
-  actualizarReserva
-
+  actualizarReserva,
+  eliminarReserva
 } from '../controllers/reservas.controller.js'
 
 import {
-
   iniciarSesion,
   cerrarSesion
-
 } from '../services/auth.service.js'
 
-import {
-  autenticar
-} from '../middlewares/auth.middleware.js'
+import { autenticar } from '../middlewares/auth.middleware.js'
 
 const router = Router()
 
-// Comprobar el funcionamiento del backend
-
+// Comprobar el funcionamiento del backend.
 router.get('/health', (req, res) => {
-
-  res.json({
-    mensaje: 'Backend de Salvaje funcionando'
-  })
-
+  res.json({ mensaje: 'Backend de Salvaje funcionando' })
 })
 
-// Iniciar sesión
-
+// Iniciar sesión.
 router.post('/auth/login', (req, res, next) => {
-
   try {
-
     const { usuario, password } = req.body ?? {}
-
-    const sesion = iniciarSesion(
-      usuario,
-      password,
-      req.ip
-    )
-
+    const sesion = iniciarSesion(usuario, password, req.ip)
     res.json(sesion)
-
   } catch (error) {
-
     next(error)
-
   }
-
 })
 
-// Cerrar sesión
-
+// Cerrar sesión.
 router.post('/auth/logout', autenticar, (req, res) => {
-
   cerrarSesion(req.token)
-
-  res.json({
-    mensaje: 'Sesión cerrada correctamente'
-  })
-
+  res.json({ mensaje: 'Sesión cerrada correctamente' })
 })
 
-// Registrar reserva - Público
+// CREATE: registrar reserva - público.
+router.post('/reservas', registrarReserva)
 
-router.post(
-  '/reservas',
-  registrarReserva
-)
+// READ: consultar reservas - administrador.
+router.get('/reservas', autenticar, obtenerReservas)
 
-// Consultar reservas - Administrador
+// UPDATE: confirmar o rechazar - administrador.
+router.patch('/reservas/:id/estado', autenticar, actualizarReserva)
 
-router.get(
-  '/reservas',
-  autenticar,
-  obtenerReservas
-)
-
-// Confirmar o rechazar - Administrador
-
-router.patch(
-  '/reservas/:id/estado',
-  autenticar,
-  actualizarReserva
-)
+// DELETE: eliminar una reserva pendiente - administrador.
+router.delete('/reservas/:id', autenticar, eliminarReserva)
 
 export default router

@@ -1,201 +1,169 @@
-import {
-
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  writeFileSync,
-  renameSync
-
-} from 'node:fs'
-
-import { randomUUID } from 'node:crypto'
-import { fileURLToPath } from 'node:url'
-
+import { prisma } from '../lib/prisma.js'
 import { ErrorHTTP } from '../utils/errorHTTP.js'
-
 import {
   validarReserva,
   calcularAdelanto
 } from '../utils/validarReserva.js'
 
-// Ubicación del almacenamiento
+const UUID_REGEX = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i
 
-const DIRECTORIO = fileURLToPath(
-  new URL('../../data/', import.meta.url)
-)
-
-const ARCHIVO = fileURLToPath(
-  new URL('../../data/reservas.json', import.meta.url)
-)
-
-// Guardar las reservas
-
-function guardarReservas(reservas) {
-
-  const archivoTemporal = `${ARCHIVO}.tmp`
-
-  writeFileSync(
-    archivoTemporal,
-    JSON.stringify(reservas, null, 2),
-    {
-      encoding: 'utf8',
-      mode: 0o600
-    }
-  )
-
-  renameSync(archivoTemporal, ARCHIVO)
-
-}
-
-// Leer las reservas
-
-function leerReservas() {
-
-  const contenido = readFileSync(ARCHIVO, 'utf8')
-
-  const reservas = JSON.parse(contenido)
-
-  if (!Array.isArray(reservas)) {
-
-    throw new Error(
-      'El archivo de reservas no tiene un formato válido'
-    )
-
+// Convierte el modelo de Prisma al formato que ya consume React.
+// Así no es necesario modificar el frontend ni el panel administrativo.
+function formatearReserva(reserva) {
+  return {
+    id_reserva: reserva.id,
+    nombre_cliente: reserva.cliente.nombre,
+    telefono: reserva.cliente.telefono,
+    tipo_reserva: reserva.tipoReserva,
+    fecha: reserva.fecha.toISOString().slice(0, 10),
+    hora: reserva.hora,
+    cantidad_personas: reserva.cantidadPersonas,
+    consumo_estimado: Number(reserva.consumoEstimado),
+    adelanto: Number(reserva.adelanto),
+    estado: reserva.estado,
+    fecha_registro: reserva.fechaRegistro.toISOString(),
+    fecha_respuesta: reserva.fechaRespuesta?.toISOString() ?? null,
+    motivo_rechazo: reserva.motivoRechazo
   }
-
-  return reservas
-
 }
 
-// Crear almacenamiento inicial
+function validarId(id) {
+  if (typeof id !== 'string' || !UUID_REGEX.test(id)) {
+    throw new ErrorHTTP(400, 'El identificador de la reserva no es válido')
+  }
+}
 
-export function inicializarReservas() {
-
-  mkdirSync(DIRECTORIO, {
-    recursive: true,
-    mode: 0o700
+// READ: obtener las reservas más recientes primero.
+export async function listarReservas() {
+  const reservas = await prisma.reserva.findMany({
+    include: { cliente: true },
+    orderBy: { fechaRegistro: 'desc' }
   })
 
-  if (!existsSync(ARCHIVO)) {
-
-    guardarReservas([])
-
-  }
-
-  leerReservas()
-
+  return reservas.map(formatearReserva)
 }
 
-// Obtener todas las reservas
-
-export function listarReservas() {
-
-  return leerReservas().reverse()
-
-}
-
-// Registrar una reserva
-
-export function crearReserva(datos) {
-
+// CREATE: registrar al cliente y su reserva dentro de una transacción.
+export async function crearReserva(datos) {
   const datosValidados = validarReserva(datos)
 
-  const reservas = leerReservas()
+  const nuevaReserva = await prisma.$transaction(async (tx) => {
+    // Si el teléfono ya existe, se reutiliza el cliente y se actualiza su nombre.
+    const cliente = await tx.cliente.upsert({
+      where: { telefono: datosValidados.telefono },
+      create: {
+        nombre: datosValidados.nombre_cliente,
+        telefono: datosValidados.telefono
+      },
+      update: {
+        nombre: datosValidados.nombre_cliente
+      }
+    })
 
-  const nuevaReserva = {
+    return tx.reserva.create({
+      data: {
+        clienteId: cliente.id,
+        tipoReserva: datosValidados.tipo_reserva,
+        fecha: new Date(`${datosValidados.fecha}T00:00:00.000Z`),
+        hora: datosValidados.hora,
+        cantidadPersonas: datosValidados.cantidad_personas,
+        consumoEstimado: datosValidados.consumo_estimado,
+        adelanto: calcularAdelanto(datosValidados.cantidad_personas),
+        estado: 'PENDIENTE'
+      },
+      include: { cliente: true }
+    })
+  })
 
-    id_reserva: randomUUID(),
-
-    ...datosValidados,
-
-    adelanto: calcularAdelanto(
-      datosValidados.cantidad_personas
-    ),
-
-    estado: 'PENDIENTE',
-
-    fecha_registro: new Date().toISOString(),
-
-    fecha_respuesta: null,
-
-    motivo_rechazo: null
-
-  }
-
-  reservas.push(nuevaReserva)
-
-  guardarReservas(reservas)
-
-  return nuevaReserva
-
+  return formatearReserva(nuevaReserva)
 }
 
-// Confirmar o rechazar una reserva
-
-export function cambiarEstado(
-  id,
-  estado,
-  motivoRechazo
-) {
-
-  const reservas = leerReservas()
-
-  const reserva = reservas.find(
-    item => item.id_reserva === id
-  )
-
-  if (!reserva) {
-
-    throw new ErrorHTTP(
-      404,
-      'Reserva no encontrada'
-    )
-
-  }
-
-  if (reserva.estado !== 'PENDIENTE') {
-
-    throw new ErrorHTTP(
-      409,
-      'Esta reserva ya fue procesada'
-    )
-
-  }
+// UPDATE: confirmar o rechazar una reserva pendiente.
+export async function cambiarEstado(id, estado, motivoRechazo) {
+  validarId(id)
 
   if (!['CONFIRMADA', 'RECHAZADA'].includes(estado)) {
-
-    throw new ErrorHTTP(
-      400,
-      'Estado incorrecto'
-    )
-
+    throw new ErrorHTTP(400, 'Estado incorrecto')
   }
 
   const motivo = typeof motivoRechazo === 'string'
     ? motivoRechazo.trim()
     : ''
 
-  if (
-    estado === 'RECHAZADA' &&
-    (motivo.length === 0 || motivo.length > 300)
-  ) {
-
+  if (estado === 'RECHAZADA' && (motivo.length === 0 || motivo.length > 300)) {
     throw new ErrorHTTP(
       400,
       'Ingresa un motivo de hasta 300 caracteres'
     )
-
   }
 
-  reserva.estado = estado
+  const reservaActualizada = await prisma.$transaction(async (tx) => {
+    const existente = await tx.reserva.findUnique({
+      where: { id },
+      include: { cliente: true }
+    })
 
-  reserva.fecha_respuesta = new Date().toISOString()
+    if (!existente) {
+      throw new ErrorHTTP(404, 'Reserva no encontrada')
+    }
 
-  reserva.motivo_rechazo =
-    estado === 'RECHAZADA' ? motivo : null
+    if (existente.estado !== 'PENDIENTE') {
+      throw new ErrorHTTP(409, 'Esta reserva ya fue procesada')
+    }
 
-  guardarReservas(reservas)
+    // La condición evita que dos administradores procesen la misma reserva.
+    const resultado = await tx.reserva.updateMany({
+      where: {
+        id,
+        estado: 'PENDIENTE'
+      },
+      data: {
+        estado,
+        fechaRespuesta: new Date(),
+        motivoRechazo: estado === 'RECHAZADA' ? motivo : null
+      }
+    })
 
-  return reserva
+    if (resultado.count === 0) {
+      throw new ErrorHTTP(409, 'Esta reserva ya fue procesada')
+    }
 
-} 
+    return tx.reserva.findUnique({
+      where: { id },
+      include: { cliente: true }
+    })
+  })
+
+  return formatearReserva(reservaActualizada)
+}
+
+// DELETE: solo permite eliminar reservas pendientes para conservar el historial
+// de las reservas que ya fueron confirmadas o rechazadas.
+export async function eliminarReserva(id) {
+  validarId(id)
+
+  const resultado = await prisma.reserva.deleteMany({
+    where: {
+      id,
+      estado: 'PENDIENTE'
+    }
+  })
+
+  if (resultado.count === 0) {
+    const existente = await prisma.reserva.findUnique({
+      where: { id },
+      select: { id: true }
+    })
+
+    if (!existente) {
+      throw new ErrorHTTP(404, 'Reserva no encontrada')
+    }
+
+    throw new ErrorHTTP(
+      409,
+      'Solo se pueden eliminar reservas pendientes'
+    )
+  }
+
+  return { id_reserva: id }
+}

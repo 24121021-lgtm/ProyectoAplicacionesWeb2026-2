@@ -1,6 +1,7 @@
 generator client {
-  provider = "prisma-client"
-  output   = "../src/generated/prisma"
+  // Este backend está escrito en JavaScript (ESM), no en TypeScript.
+  // prisma-client-js genera un cliente JavaScript compatible con este proyecto.
+  provider = "prisma-client-js"
 }
 
 datasource db {
