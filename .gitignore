@@ -23,3 +23,10 @@ backend/data/
 
 *.tmp
 *.temp
+
+# Prisma generado
+backend/src/generated/prisma/
+
+# Carpetas auxiliares
+**/.claude/
+**/.windsurf/
