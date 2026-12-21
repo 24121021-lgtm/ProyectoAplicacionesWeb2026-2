@@ -13,6 +13,8 @@ if (!JWT_SECRET || JWT_SECRET.length < 64) {
   throw new Error('JWT_SECRET no configurado correctamente')
 }
 
+// Para una única instancia local. Reiniciar el proceso cierra todas las sesiones.
+const sesiones = new Map()
 const intentos = new Map()
 
 const DURACION_BLOQUEO = 60 * 1000
@@ -44,7 +46,7 @@ export async function iniciarSesion(usuario, password, ip) {
   if (
     typeof usuario !== 'string' ||
     typeof password !== 'string' ||
-    usuario.length > 80 ||
+    usuario.length > 50 ||
     Buffer.byteLength(password, 'utf8') > 72
   ) {
     throw new ErrorHTTP(400, 'Credenciales inválidas')
@@ -72,7 +74,7 @@ export async function iniciarSesion(usuario, password, ip) {
 
   const token = jwt.sign(
     {
-      sub: administrador.id,
+      sub: String(administrador.id_usuario),
       usuario: administrador.usuario
     },
     JWT_SECRET,
@@ -83,6 +85,11 @@ export async function iniciarSesion(usuario, password, ip) {
     }
   )
 
+  const { jti, exp } = jwt.decode(token)
+  for (const [id, vence] of sesiones) {
+    if (vence <= Date.now()) sesiones.delete(id)
+  }
+  sesiones.set(jti, exp * 1000)
   return {
     token,
     usuario: administrador.usuario
@@ -102,31 +109,17 @@ export async function validarSesion(token) {
     throw new ErrorHTTP(401, 'Sesión inválida o expirada')
   }
 
-  const tokenRevocado = await prisma.tokenRevocado.findUnique({
-  where: { jti: payload.jti }
-})
-
-if (tokenRevocado) {
-  throw new ErrorHTTP(401, 'Sesión cerrada')
-}
+  if (!sesiones.has(payload.jti)) {
+    throw new ErrorHTTP(401, 'Sesión cerrada')
+  }
 
   const administrador = await prisma.usuario.findUnique({
-    where: { id: payload.sub }
+    where: { id_usuario: Number(payload.sub) }
   })
-
-  if (!administrador || !administrador.activo) {
-    throw new ErrorHTTP(401, 'Usuario no autorizado')
-  }
-
-  return {
-    id: administrador.id,
-    usuario: administrador.usuario
-  }
+  if (!administrador?.activo) throw new ErrorHTTP(401, 'Usuario no autorizado')
+  return { id: administrador.id_usuario, usuario: administrador.usuario }
 }
 
-// Cerrar sesión
-
-// Cerrar sesión
 export async function cerrarSesion(token) {
   let payload
 
@@ -138,12 +131,5 @@ export async function cerrarSesion(token) {
     throw new ErrorHTTP(401, 'Sesión inválida o expirada')
   }
 
-  await prisma.tokenRevocado.upsert({
-    where: { jti: payload.jti },
-    update: {},
-    create: {
-      jti: payload.jti,
-      expiraEn: new Date(payload.exp * 1000)
-    }
-  })
+  sesiones.delete(payload.jti)
 }

@@ -15,7 +15,11 @@ import {
 
 import { autenticar } from '../middlewares/auth.middleware.js'
 
+import { obtenerCategorias, obtenerProductos } from '../controllers/catalogo.controller.js'
+
 const router = Router()
+router.get('/categorias', obtenerCategorias)
+router.get('/productos', obtenerProductos)
 
 // Comprobar el funcionamiento del backend.
 router.get('/health', (req, res) => {

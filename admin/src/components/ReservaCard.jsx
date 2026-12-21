@@ -6,15 +6,6 @@ const estilosEstado = {
   RECHAZADA: 'bg-red-100 text-red-800'
 }
 
-function formatearSoles(monto) {
-
-  return new Intl.NumberFormat('es-PE', {
-    style: 'currency',
-    currency: 'PEN'
-  }).format(monto)
-
-}
-
 function ReservaCard({ reserva, onDecision, onDelete, procesando }) {
 
   const [rechazando, setRechazando] = useState(false)
@@ -24,12 +15,6 @@ function ReservaCard({ reserva, onDecision, onDelete, procesando }) {
     {
       etiqueta: 'Teléfono',
       valor: reserva.telefono
-    },
-    {
-      etiqueta: 'Tipo de reserva',
-      valor: reserva.tipo_reserva === 'PAREJA'
-        ? 'Pareja'
-        : 'Mesa'
     },
     {
       etiqueta: 'Fecha',
@@ -42,14 +27,6 @@ function ReservaCard({ reserva, onDecision, onDelete, procesando }) {
     {
       etiqueta: 'Personas',
       valor: reserva.cantidad_personas
-    },
-    {
-      etiqueta: 'Consumo estimado',
-      valor: formatearSoles(reserva.consumo_estimado)
-    },
-    {
-      etiqueta: 'Adelanto requerido',
-      valor: formatearSoles(reserva.adelanto)
     }
   ]
 
@@ -62,7 +39,7 @@ function ReservaCard({ reserva, onDecision, onDelete, procesando }) {
         <div>
 
           <p className="text-xs text-gray-500">
-            RESERVA #{reserva.id_reserva.slice(0, 8)}
+            RESERVA #{reserva.id_reserva}
           </p>
 
           <h2 className="mt-1 text-xl font-bold">
@@ -234,7 +211,7 @@ function ReservaCard({ reserva, onDecision, onDelete, procesando }) {
 
       )}
 
-      {reserva.estado === 'RECHAZADA' && (
+      {reserva.estado === 'RECHAZADA' && reserva.motivo_rechazo && (
 
         <div className="rounded-lg bg-red-50 p-3 text-sm text-red-800">
 

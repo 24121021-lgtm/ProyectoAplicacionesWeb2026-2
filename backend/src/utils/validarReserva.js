@@ -70,8 +70,9 @@ export function validarReserva(datos) {
     throw new ErrorHTTP(400, 'Datos de reserva incorrectos')
   }
 
-  const nombre = typeof datos.nombre_cliente === 'string'
-    ? datos.nombre_cliente.trim()
+  const contacto = datos.nombre_cliente ?? datos.nombre_contacto
+  const nombre = typeof contacto === 'string'
+    ? contacto.trim()
     : ''
 
   const telefono = typeof datos.telefono === 'string'
@@ -89,7 +90,7 @@ export function validarReserva(datos) {
     throw new ErrorHTTP(400, 'Teléfono incorrecto')
   }
 
-  if (!['PAREJA', 'MESA'].includes(datos.tipo_reserva)) {
+  if (datos.tipo_reserva !== undefined && !['PAREJA', 'MESA'].includes(datos.tipo_reserva)) {
     throw new ErrorHTTP(400, 'Tipo de reserva incorrecto')
   }
 
@@ -130,8 +131,8 @@ export function validarReserva(datos) {
   }
 
   if (
-    !esNumero(datos.consumo_estimado) ||
-    consumo < 1
+    datos.consumo_estimado !== undefined &&
+    (!esNumero(datos.consumo_estimado) || consumo < 1)
   ) {
     throw new ErrorHTTP(
       400,
@@ -147,7 +148,7 @@ export function validarReserva(datos) {
     fecha: datos.fecha,
     hora: datos.hora,
     cantidad_personas: personas,
-    consumo_estimado: consumo
+    consumo_estimado: datos.consumo_estimado === undefined ? null : consumo
 
   }
 

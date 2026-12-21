@@ -6,8 +6,8 @@ const usuario = process.env.ADMIN_USER?.trim()
 const password = process.env.ADMIN_PASSWORD
 
 async function main() {
-  if (!usuario || usuario.length > 80) {
-    throw new Error('ADMIN_USER debe contener entre 1 y 80 caracteres.')
+  if (!usuario || usuario.length > 50) {
+    throw new Error('ADMIN_USER debe contener entre 1 y 50 caracteres.')
   }
 
   if (!password || password.length < 12 || Buffer.byteLength(password, 'utf8') > 72) {
@@ -20,19 +20,9 @@ async function main() {
 
   const passwordHash = await bcrypt.hash(password, 12)
 
-  const administrador = await prisma.usuario.upsert({
-    where: { usuario },
-    create: {
-      usuario,
-      passwordHash,
-      nombre: 'Administrador',
-      activo: true
-    },
-    update: {
-      passwordHash,
-      activo: true
-    },
-    select: { id: true, usuario: true, activo: true }
+  const administrador = await prisma.usuario.create({
+    data: { usuario, passwordHash, nombre: 'Administrador', activo: true },
+    select: { usuario: true }
   })
 
   console.log(`Administrador \"${administrador.usuario}\" preparado correctamente.`)
@@ -41,7 +31,7 @@ async function main() {
 
 main()
   .catch(error => {
-    console.error('No se pudo preparar el administrador:', error.message)
+    console.error(error.code === 'P2002' ? 'Ese usuario ya existe.' : 'No se pudo crear el administrador. Revisa la configuración.')
     process.exitCode = 1
   })
   .finally(async () => {

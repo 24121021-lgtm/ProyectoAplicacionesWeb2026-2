@@ -1,6 +1,4 @@
 generator client {
-  // Este backend está escrito en JavaScript (ESM), no en TypeScript.
-  // prisma-client-js genera un cliente JavaScript compatible con este proyecto.
   provider = "prisma-client-js"
 }
 
@@ -8,121 +6,40 @@ datasource db {
   provider = "postgresql"
 }
 
-enum TipoCategoria {
-  COMIDA
-  BEBIDA
-}
-
-enum TipoReserva {
-  PAREJA
-  MESA
-}
-
-enum EstadoReserva {
-  PENDIENTE
-  CONFIRMADA
-  RECHAZADA
-}
-
 model Usuario {
-  id            String   @id @default(uuid()) @db.Uuid
-  usuario       String   @unique @db.VarChar(80)
-  passwordHash  String   @map("password_hash")
-  nombre        String?  @db.VarChar(120)
-  activo        Boolean  @default(true)
-  creadoEn      DateTime @default(now()) @map("creado_en")
-  actualizadoEn DateTime @updatedAt @map("actualizado_en")
-
-  reservasProcesadas Reserva[]
+  id_usuario   Int       @id @default(autoincrement())
+  nombre       String    @db.VarChar(100)
+  usuario      String    @unique @db.VarChar(50)
+  passwordHash String    @map("password_hash")
+  activo       Boolean   @default(true)
+  reservas     Reserva[]
 
   @@map("usuarios")
 }
 
-model Cliente {
-  id            String   @id @default(uuid()) @db.Uuid
-  nombre        String   @db.VarChar(100)
-  telefono      String   @unique @db.VarChar(9)
-  creadoEn      DateTime @default(now()) @map("creado_en")
-  actualizadoEn DateTime @updatedAt @map("actualizado_en")
-
-  reservas Reserva[]
-
-  @@map("clientes")
-}
-
 model Reserva {
-  id               String        @id @default(uuid()) @db.Uuid
-  clienteId        String        @map("cliente_id") @db.Uuid
-  tipoReserva      TipoReserva   @map("tipo_reserva")
-  fecha            DateTime      @db.Date
-  hora             String        @db.VarChar(5)
-  cantidadPersonas Int           @map("cantidad_personas")
-  consumoEstimado  Decimal       @map("consumo_estimado") @db.Decimal(10, 2)
-  adelanto         Decimal       @db.Decimal(10, 2)
-  estado           EstadoReserva @default(PENDIENTE)
-  fechaRegistro    DateTime      @default(now()) @map("fecha_registro")
-  fechaRespuesta   DateTime?     @map("fecha_respuesta")
-  motivoRechazo    String?       @map("motivo_rechazo") @db.VarChar(300)
-  procesadoPorId   String?       @map("procesado_por_id") @db.Uuid
+  id_reserva       Int      @id @default(autoincrement())
+  nombre_contacto  String   @db.VarChar(100)
+  telefono         String   @db.VarChar(15)
+  fecha            DateTime @db.Date
+  hora             DateTime @db.Time(6)
+  cantidadPersonas Int      @map("cantidad_personas")
+  estado           String   @default("Pendiente") @db.VarChar(20)
+  fechaRegistro    DateTime @default(now()) @map("fecha_registro") @db.Timestamptz(6)
+  id_usuario       Int?
+  usuarios         Usuario? @relation(fields: [id_usuario], references: [id_usuario], onUpdate: NoAction)
 
-  cliente      Cliente  @relation(fields: [clienteId], references: [id], onDelete: Restrict)
-  procesadoPor Usuario? @relation(fields: [procesadoPorId], references: [id], onDelete: SetNull)
-
-  @@index([estado])
-  @@index([fecha])
-  @@index([clienteId])
   @@map("reservas")
 }
 
-model Categoria {
-  id                 String        @id @default(uuid()) @db.Uuid
-  nombre             String        @db.VarChar(100)
-  slug               String        @unique @db.VarChar(120)
-  descripcion        String?
-  tipo               TipoCategoria
-  categoriaPadreId   String?       @map("categoria_padre_id") @db.Uuid
-  ordenVisualizacion Int           @default(0) @map("orden_visualizacion")
-  activo             Boolean       @default(true)
-  creadoEn           DateTime      @default(now()) @map("creado_en")
-  actualizadoEn      DateTime      @updatedAt @map("actualizado_en")
-
-  categoriaPadre Categoria?  @relation("JerarquiaCategorias", fields: [categoriaPadreId], references: [id], onDelete: SetNull)
-  subcategorias  Categoria[] @relation("JerarquiaCategorias")
-  productos      Producto[]
-
-  @@index([categoriaPadreId])
-  @@map("categorias")
-}
-
 model Producto {
-  id                   String   @id @default(uuid()) @db.Uuid
-  categoriaId          String   @map("categoria_id") @db.Uuid
-  nombre               String   @db.VarChar(150)
-  descripcion          String?
-  precio               Decimal? @db.Decimal(10, 2)
-  imagenUrl            String?  @map("imagen_url")
-  informacionAdicional String?  @map("informacion_adicional")
-  disponible           Boolean  @default(true)
-  destacado            Boolean  @default(false)
-  activo               Boolean  @default(true)
-  ordenVisualizacion   Int      @default(0) @map("orden_visualizacion")
-  creadoEn             DateTime @default(now()) @map("creado_en")
-  actualizadoEn        DateTime @updatedAt @map("actualizado_en")
+  id_producto Int     @id @default(autoincrement())
+  nombre      String  @db.VarChar(100)
+  descripcion String?
+  categoria   String  @db.VarChar(30)
+  precio      Decimal @db.Decimal(10, 2)
+  imagenUrl   String? @map("imagen_url")
+  disponible  Boolean @default(true)
 
-  categoria Categoria @relation(fields: [categoriaId], references: [id], onDelete: Restrict)
-
-  @@index([categoriaId])
   @@map("productos")
 }
-
-
-  model TokenRevocado {
-  jti       String   @id @db.Uuid
-  expiraEn  DateTime @map("expira_en")
-  creadoEn  DateTime @default(now()) @map("creado_en")
-
-  @@index([expiraEn])
-  @@map("tokens_revocados")
-}
-
-

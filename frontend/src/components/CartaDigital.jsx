@@ -1,245 +1,88 @@
 import { useEffect, useState } from 'react'
-
-import Carta from './Carta'
-import Bebidas from './Bebidas'
 import FiltrosCarta from './FiltrosCarta'
-import ResultadosCarta from './ResultadosCarta'
-
+import ProductoCard from './ProductoCard'
 import { obtenerCategorias } from '../services/categoriasService'
 import { obtenerProductos } from '../services/productosService'
-
 import { filtrarCarta } from '../utils/filtrarCarta'
 
-function CartaDigital() {
-
-  // Estados de la API
-
-  const [categorias, setCategorias] = useState([])
-  const [productos, setProductos] = useState([])
-  const [cargando, setCargando] = useState(true)
-  const [error, setError] = useState(null)
-  const [reintento, setReintento] = useState(0)
-
-  // Estados de los filtros
-
+export default function CartaDigital() {
+  const [datos, setDatos] = useState(null)
+  const [error, setError] = useState('')
+  const [intento, setIntento] = useState(0)
   const [busqueda, setBusqueda] = useState('')
   const [categoriaSeleccionada, setCategoriaSeleccionada] = useState('')
 
-  // Consultar el catálogo desde el backend propio (PostgreSQL + Prisma).
-
   useEffect(() => {
-
     let activo = true
-
-    async function cargarCarta() {
-
+    async function cargar() {
       try {
-
-        const [datosCategorias, datosProductos] = await Promise.all([
-          obtenerCategorias(),
-          obtenerProductos()
+        const [categorias, productos] = await Promise.all([
+          obtenerCategorias(), obtenerProductos()
         ])
-
-        if (
-          !Array.isArray(datosCategorias) ||
-          !Array.isArray(datosProductos)
-        ) {
-          throw new Error('La API devolvió datos incorrectos')
+        if (!Array.isArray(categorias) || !Array.isArray(productos)) {
+          throw new Error('Formato de carta incorrecto')
         }
-
-        if (activo) {
-
-          const categoriasNormalizadas = datosCategorias.map(
-            categoria => ({
-
-              ...categoria,
-
-              id_categoria_padre:
-                categoria.id_categoria_padre == null ||
-                categoria.id_categoria_padre === ''
-                  ? null
-                  : categoria.id_categoria_padre
-
-            })
-          )
-
-          setCategorias(categoriasNormalizadas)
-          setProductos(datosProductos)
-
-        }
-
-      } catch (error) {
-
-        if (activo) {
-          setError(error.message)
-        }
-
-      } finally {
-
-        if (activo) {
-          setCargando(false)
-        }
-
+        if (activo) setDatos({ categorias, productos })
+      } catch (e) {
+        if (activo) setError(e.message || 'Error de conexión')
       }
-
     }
-
-    cargarCarta()
-
-    return () => {
-      activo = false
-    }
-
-  }, [reintento])
-
-  // Reintentar consulta a la API
-
-  function reintentarCarga() {
-
-    setError(null)
-    setCargando(true)
-    setReintento(anterior => anterior + 1)
-
-  }
-
-  // Limpiar los filtros
+    cargar()
+    return () => { activo = false }
+  }, [intento])
 
   function limpiarFiltros() {
-
     setBusqueda('')
     setCategoriaSeleccionada('')
-
   }
 
-  // Obtener todos los productos publicados
-
-  const productosActivos = filtrarCarta(
-    categorias,
-    productos
-  )
-
-  // Obtener los productos que coinciden con los filtros
-
-  const productosFiltrados = filtrarCarta(
-    categorias,
-    productos,
-    busqueda,
-    categoriaSeleccionada
-  )
-
-  const hayFiltros =
-    busqueda.trim() !== '' ||
-    categoriaSeleccionada !== ''
-
-  // Estado de carga
-
-  if (cargando) {
-
-    return (
-
-      <section
-        id="menu"
-        className="bg-salvaje-oscuro py-16 text-center text-salvaje-crema"
-        role="status"
-      >
-
-        <span id="cocteles"></span>
-
-        <div className="mx-auto mb-4 h-10 w-10 animate-spin rounded-full border-4 border-solid border-salvaje-dorado border-t-transparent">
-        </div>
-
-        <p>Cargando la carta de Salvaje...</p>
-
-      </section>
-
-    )
-
+  function reintentar() {
+    setDatos(null)
+    setError('')
+    setIntento(n => n + 1)
   }
 
-  // Estado de error
-
-  if (error) {
-
-    return (
-
-      <section
-        id="menu"
-        className="bg-salvaje-oscuro px-6 py-16 text-center text-salvaje-crema"
-      >
-
-        <span id="cocteles"></span>
-
-        <div role="alert">
-
-          <h2 className="mb-3 text-2xl">
-            No pudimos cargar la carta
-          </h2>
-
-          <p className="mb-5">{error}</p>
-
-        </div>
-
-        <button
-          type="button"
-          onClick={reintentarCarga}
-          className="cursor-pointer rounded-lg bg-salvaje-dorado px-6 py-3 font-semibold text-salvaje-oscuro hover:opacity-90"
-        >
-          Reintentar
-        </button>
-
-      </section>
-
-    )
-
-  }
-
-  // Mostrar la carta digital
+  const { categorias = [], productos = [] } = datos ?? {}
+  const visibles = filtrarCarta(categorias, productos, busqueda, categoriaSeleccionada)
+  const grupos = categorias.map(c => ({
+    ...c,
+    items: visibles.filter(p => p.id_categoria === c.id_categoria)
+  })).filter(c => c.items.length)
+  const primeraBebida = grupos.find(c => c.tipo === 'BEBIDA')
 
   return (
-
-    <>
-
-      <FiltrosCarta
-        categorias={categorias}
-        busqueda={busqueda}
-        setBusqueda={setBusqueda}
-        categoriaSeleccionada={categoriaSeleccionada}
-        setCategoriaSeleccionada={setCategoriaSeleccionada}
-        cantidadResultados={productosFiltrados.length}
-        cantidadTotal={productosActivos.length}
-        limpiarFiltros={limpiarFiltros}
-      />
-
-      {hayFiltros ? (
-
-        <ResultadosCarta
-          categorias={categorias}
-          productos={productosFiltrados}
+    <section id="menu" className="bg-salvaje-oscuro py-10 text-salvaje-crema">
+      {!primeraBebida && <span id="cocteles" />}
+      {datos && productos.length > 0 && (
+        <FiltrosCarta
+          categorias={categorias} busqueda={busqueda} setBusqueda={setBusqueda}
+          categoriaSeleccionada={categoriaSeleccionada}
+          setCategoriaSeleccionada={setCategoriaSeleccionada}
+          cantidadResultados={visibles.length} cantidadTotal={productos.length}
           limpiarFiltros={limpiarFiltros}
         />
-
-      ) : (
-
-        <>
-
-          <Carta
-            categorias={categorias}
-            productos={productosActivos}
-          />
-
-          <Bebidas
-            categorias={categorias}
-            productos={productosActivos}
-          />
-
-        </>
-
       )}
-
-    </>
-
+      <div className="mx-auto max-w-6xl px-5">
+        {error && <p role="alert">No se pudo cargar la carta. {error}</p>}
+        {!datos && !error && <p role="status">Cargando la carta…</p>}
+        {datos && !productos.length && <p role="status">Aún no hay productos en la carta.</p>}
+        {(error || (datos && !productos.length)) && (
+          <button type="button" onClick={reintentar} className="mt-4 underline">Actualizar carta</button>
+        )}
+        {productos.length > 0 && !grupos.length && (
+          <p role="status">No hay coincidencias. Prueba con otro nombre o limpia los filtros.</p>
+        )}
+        {grupos.map(c => (
+          <section key={c.id_categoria} id={c === primeraBebida ? 'cocteles' : undefined} className="mb-10">
+            <h3 className="mb-4 border-b border-salvaje-dorado pb-2 text-2xl font-bold text-salvaje-dorado">
+              {c.nombre}
+            </h3>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {c.items.map(p => <ProductoCard key={p.id_producto} producto={p} />)}
+            </div>
+          </section>
+        ))}
+      </div>
+    </section>
   )
-
 }
-
-export default CartaDigital
