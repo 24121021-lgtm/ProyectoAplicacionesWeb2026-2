@@ -9,7 +9,8 @@ import {
   iniciarSesion,
   cerrarSesion,
   obtenerReservas,
-  actualizarEstado
+  actualizarEstado,
+  eliminarReserva as eliminarReservaAPI
 } from '../services/api'
 
 export function useReservas() {
@@ -271,6 +272,25 @@ export function useReservas() {
 
   }
 
+  // Eliminar únicamente reservas pendientes (regla aplicada también en el backend).
+
+  async function manejarEliminacion(id) {
+
+    return ejecutar(async () => {
+
+      await eliminarReservaAPI(id, token)
+
+      setReservas(anteriores =>
+        anteriores.filter(reserva => reserva.id_reserva !== id)
+      )
+
+      setAvisos(anteriores => anteriores.filter(aviso => aviso !== id))
+      setMensaje('Reserva pendiente eliminada correctamente')
+
+    })
+
+  }
+
   // Marcar notificaciones como leídas
 
   function marcarLeidas() {
@@ -319,6 +339,7 @@ export function useReservas() {
     manejarLogout,
     cargarReservas,
     manejarDecision,
+    manejarEliminacion,
     marcarLeidas
 
   }

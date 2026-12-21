@@ -22,6 +22,7 @@ function App() {
     manejarLogout,
     cargarReservas,
     manejarDecision,
+    manejarEliminacion,
     marcarLeidas
 
   } = useReservas()
@@ -385,6 +386,7 @@ function App() {
                 <ReservaCard
                   reserva={reserva}
                   onDecision={manejarDecision}
+                  onDelete={manejarEliminacion}
                   procesando={cargando || !conexion}
                 />
 

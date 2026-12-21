@@ -11,8 +11,8 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:studio": "prisma studio",
-    "db:seed:catalogo": "node scripts/sembrarCatalogo.js",
-    "db:import-json": "node scripts/importar-reservas-json.js"
+    "db:import-json": "node scripts/importar-reservas-json.js",
+    "db:admin": "node scripts/crear-admin.js"
   },
   "keywords": [],
   "author": "",

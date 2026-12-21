@@ -15,7 +15,7 @@ function formatearSoles(monto) {
 
 }
 
-function ReservaCard({ reserva, onDecision, procesando }) {
+function ReservaCard({ reserva, onDecision, onDelete, procesando }) {
 
   const [rechazando, setRechazando] = useState(false)
   const [motivo, setMotivo] = useState('')
@@ -147,6 +147,23 @@ function ReservaCard({ reserva, onDecision, procesando }) {
 
               </div>
 
+              <button
+                type="button"
+                disabled={procesando}
+                onClick={() => {
+                  const confirmar = window.confirm(
+                    `¿Eliminar la reserva de ${reserva.nombre_cliente}? Esta acción no se puede deshacer.`
+                  )
+
+                  if (confirmar) {
+                    onDelete(reserva.id_reserva)
+                  }
+                }}
+                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+              >
+                Eliminar reserva pendiente
+              </button>
+
             </>
 
           ) : (
@@ -226,6 +243,14 @@ function ReservaCard({ reserva, onDecision, procesando }) {
           {reserva.motivo_rechazo}
 
         </div>
+
+      )}
+
+      {reserva.procesado_por && (
+
+        <p className="mt-2 text-xs text-gray-500">
+          Atendida por: <strong>{reserva.procesado_por}</strong>
+        </p>
 
       )}
 

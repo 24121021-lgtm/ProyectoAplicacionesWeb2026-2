@@ -14,7 +14,6 @@ import {
 } from '../services/auth.service.js'
 
 import { autenticar } from '../middlewares/auth.middleware.js'
-import { obtenerCategorias, obtenerProductos } from '../controllers/catalogo.controller.js'
 
 const router = Router()
 
@@ -22,10 +21,6 @@ const router = Router()
 router.get('/health', (req, res) => {
   res.json({ mensaje: 'Backend de Salvaje funcionando' })
 })
-
-// Catálogo público: categorías y productos de la carta digital.
-router.get('/categorias', obtenerCategorias)
-router.get('/productos', obtenerProductos)
 
 // Iniciar sesión mediante JWT.
 router.post('/auth/login', async (req, res, next) => {

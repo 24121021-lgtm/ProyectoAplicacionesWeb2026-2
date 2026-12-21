@@ -23,7 +23,8 @@ function formatearReserva(reserva) {
     estado: reserva.estado,
     fecha_registro: reserva.fechaRegistro.toISOString(),
     fecha_respuesta: reserva.fechaRespuesta?.toISOString() ?? null,
-    motivo_rechazo: reserva.motivoRechazo
+    motivo_rechazo: reserva.motivoRechazo,
+    procesado_por: reserva.procesadoPor?.usuario ?? null
   }
 }
 
@@ -36,7 +37,10 @@ function validarId(id) {
 // READ: obtener las reservas más recientes primero.
 export async function listarReservas() {
   const reservas = await prisma.reserva.findMany({
-    include: { cliente: true },
+    include: {
+      cliente: true,
+      procesadoPor: { select: { usuario: true } }
+    },
     orderBy: { fechaRegistro: 'desc' }
   })
 
@@ -79,8 +83,12 @@ export async function crearReserva(datos) {
 }
 
 // UPDATE: confirmar o rechazar una reserva pendiente.
-export async function cambiarEstado(id, estado, motivoRechazo) {
+export async function cambiarEstado(id, estado, motivoRechazo, procesadoPorId) {
   validarId(id)
+
+  if (typeof procesadoPorId !== 'string' || !UUID_REGEX.test(procesadoPorId)) {
+    throw new ErrorHTTP(401, 'No se pudo identificar al administrador que procesa la reserva')
+  }
 
   if (!['CONFIRMADA', 'RECHAZADA'].includes(estado)) {
     throw new ErrorHTTP(400, 'Estado incorrecto')
@@ -119,6 +127,7 @@ export async function cambiarEstado(id, estado, motivoRechazo) {
       },
       data: {
         estado,
+        procesadoPorId,
         fechaRespuesta: new Date(),
         motivoRechazo: estado === 'RECHAZADA' ? motivo : null
       }
@@ -130,7 +139,10 @@ export async function cambiarEstado(id, estado, motivoRechazo) {
 
     return tx.reserva.findUnique({
       where: { id },
-      include: { cliente: true }
+      include: {
+        cliente: true,
+        procesadoPor: { select: { usuario: true } }
+      }
     })
   })
 

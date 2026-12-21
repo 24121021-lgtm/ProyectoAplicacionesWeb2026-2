@@ -35,7 +35,7 @@ export async function actualizarReserva(req, res, next) {
     const { id } = req.params
     const { estado, motivo_rechazo: motivoRechazo } = req.body ?? {}
 
-    const reserva = await cambiarEstado(id, estado, motivoRechazo)
+    const reserva = await cambiarEstado(id, estado, motivoRechazo, req.usuarioId)
 
     // La notificación no debe revertir una actualización ya guardada en PostgreSQL.
     try {
