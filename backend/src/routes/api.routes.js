@@ -1,3 +1,4 @@
+
 import { Router } from 'express'
 
 import {
@@ -21,22 +22,39 @@ router.get('/health', (req, res) => {
   res.json({ mensaje: 'Backend de Salvaje funcionando' })
 })
 
-// Iniciar sesión.
-router.post('/auth/login', (req, res, next) => {
+// Iniciar sesión mediante JWT.
+router.post('/auth/login', async (req, res, next) => {
   try {
     const { usuario, password } = req.body ?? {}
-    const sesion = iniciarSesion(usuario, password, req.ip)
+
+    const sesion = await iniciarSesion(
+      usuario,
+      password,
+      req.ip
+    )
+
     res.json(sesion)
+
   } catch (error) {
     next(error)
   }
 })
 
-// Cerrar sesión.
-router.post('/auth/logout', autenticar, (req, res) => {
-  cerrarSesion(req.token)
-  res.json({ mensaje: 'Sesión cerrada correctamente' })
+// Cerrar sesión y revocar el token.
+
+router.post('/auth/logout', autenticar, async (req, res, next) => {
+  try {
+    await cerrarSesion(req.token)
+
+    res.json({
+      mensaje: 'Sesión cerrada correctamente'
+    })
+
+  } catch (error) {
+    next(error)
+  }
 })
+
 
 // CREATE: registrar reserva - público.
 router.post('/reservas', registrarReserva)

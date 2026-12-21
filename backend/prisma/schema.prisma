@@ -114,3 +114,15 @@ model Producto {
   @@index([categoriaId])
   @@map("productos")
 }
+
+
+  model TokenRevocado {
+  jti       String   @id @db.Uuid
+  expiraEn  DateTime @map("expira_en")
+  creadoEn  DateTime @default(now()) @map("creado_en")
+
+  @@index([expiraEn])
+  @@map("tokens_revocados")
+}
+
+
