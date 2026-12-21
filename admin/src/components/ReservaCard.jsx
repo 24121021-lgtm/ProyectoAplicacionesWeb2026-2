@@ -12,6 +12,9 @@ function ReservaCard({ reserva, onDecision, onDelete, procesando }) {
   const [motivo, setMotivo] = useState('')
 
   const datos = [
+    { etiqueta: 'Tipo', valor: reserva.tipo_reserva ?? 'Sin registro' },
+    { etiqueta: 'Consumo estimado', valor: reserva.consumo_estimado == null
+      ? 'Sin registro' : 'S/ ' + Number(reserva.consumo_estimado).toFixed(2) },
     {
       etiqueta: 'Teléfono',
       valor: reserva.telefono

@@ -24,11 +24,15 @@ model Reserva {
   fecha            DateTime @db.Date
   hora             DateTime @db.Time(6)
   cantidadPersonas Int      @map("cantidad_personas")
+  tipoReserva      String?  @map("tipo_reserva") @db.VarChar(10)
+  consumoEstimado  Decimal? @map("consumo_estimado") @db.Decimal(10, 2)
+  motivoRechazo    String?  @map("motivo_rechazo") @db.VarChar(300)
   estado           String   @default("Pendiente") @db.VarChar(20)
   fechaRegistro    DateTime @default(now()) @map("fecha_registro") @db.Timestamptz(6)
   id_usuario       Int?
   usuarios         Usuario? @relation(fields: [id_usuario], references: [id_usuario], onUpdate: NoAction)
 
+  @@index([fechaRegistro])
   @@map("reservas")
 }
 

@@ -14,3 +14,4 @@
 *.jpeg binary
 *.webp binary
 *.svg text
+*.sql text eol=lf

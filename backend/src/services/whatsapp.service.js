@@ -1,4 +1,3 @@
-
 const MODO_WHATSAPP = process.env.WHATSAPP_MODE || 'simulacion'
 
 // Construir mensaje según el estado de la reserva
@@ -54,25 +53,41 @@ export function notificarCambioReserva(reserva) {
   const mensaje = generarMensaje(reserva)
 
   if (!mensaje) {
+
     return {
       enviado: false,
       mensaje: 'No requiere notificación'
     }
+
   }
 
   // Modo de simulación
 
   if (MODO_WHATSAPP === 'simulacion') {
 
-    console.log('\n===================================')
-    console.log('SIMULACIÓN DE WHATSAPP')
-    console.log('===================================')
+    // Mostrar información completa en desarrollo
 
-    console.log('Destinatario:', reserva.telefono)
-    console.log('Estado:', reserva.estado)
-    console.log('\nMensaje:\n', mensaje)
+    if (process.env.NODE_ENV === 'development') {
 
-    console.log('===================================\n')
+      console.log([
+        '========== SIMULACIÓN DE WHATSAPP ==========',
+        'Destinatario: ' + reserva.telefono,
+        'Estado: ' + reserva.estado,
+        '',
+        mensaje,
+        '============================================'
+      ].join('\n'))
+
+    } else {
+
+      // Proteger datos personales en producción
+
+      console.log(
+        'Simulación de WhatsApp:',
+        reserva.estado
+      )
+
+    }
 
     return {
       enviado: false,

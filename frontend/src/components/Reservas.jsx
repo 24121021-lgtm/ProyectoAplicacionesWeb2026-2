@@ -414,6 +414,7 @@ function Reservas() {
               type="number"
               name="consumo_estimado"
               min={REGLAS_RESERVA.CONSUMO_MINIMO}
+              max="99999999.99"
               step="0.01"
               inputMode="decimal"
               placeholder="Ej.: 150"

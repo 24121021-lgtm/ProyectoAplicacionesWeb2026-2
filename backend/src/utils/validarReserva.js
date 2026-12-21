@@ -132,7 +132,8 @@ export function validarReserva(datos) {
 
   if (
     datos.consumo_estimado !== undefined &&
-    (!esNumero(datos.consumo_estimado) || consumo < 1)
+    (!esNumero(datos.consumo_estimado) || consumo < 1 || consumo > 99999999.99 ||
+      !/^\d+(?:\.\d{1,2})?$/.test(String(datos.consumo_estimado)))
   ) {
     throw new ErrorHTTP(
       400,

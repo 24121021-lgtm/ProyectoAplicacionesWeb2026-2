@@ -9,7 +9,7 @@ import { ErrorHTTP } from '../utils/errorHTTP.js'
 const JWT_SECRET = process.env.JWT_SECRET
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '1h'
 
-if (!JWT_SECRET || JWT_SECRET.length < 64) {
+if (!JWT_SECRET || JWT_SECRET.trim().length < 64) {
   throw new Error('JWT_SECRET no configurado correctamente')
 }
 
@@ -46,7 +46,7 @@ export async function iniciarSesion(usuario, password, ip) {
   if (
     typeof usuario !== 'string' ||
     typeof password !== 'string' ||
-    usuario.length > 50 ||
+    !usuario.trim() || !password || usuario.length > 50 ||
     Buffer.byteLength(password, 'utf8') > 72
   ) {
     throw new ErrorHTTP(400, 'Credenciales inválidas')

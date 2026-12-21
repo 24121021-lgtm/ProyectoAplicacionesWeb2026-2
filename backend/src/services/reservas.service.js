@@ -25,6 +25,10 @@ function presentar(r) {
     fecha: r.fecha.toISOString().slice(0, 10),
     hora: r.hora.toISOString().slice(11, 16),
     cantidad_personas: r.cantidadPersonas,
+    tipo_reserva: r.tipoReserva,
+    consumo_estimado: r.consumoEstimado == null ? null : Number(r.consumoEstimado),
+    motivo_rechazo: r.motivoRechazo,
+    adelanto: calcularAdelanto(r.cantidadPersonas),
     estado: estados.get(r.estado) ?? r.estado,
     fecha_registro: r.fechaRegistro.toISOString(),
     procesado_por: r.usuarios?.usuario ?? null
@@ -47,15 +51,12 @@ export async function crearReserva(datos) {
       fecha: new Date(d.fecha + 'T00:00:00Z'),
       hora: new Date('1970-01-01T' + d.hora + ':00Z'),
       cantidadPersonas: d.cantidad_personas,
+      tipoReserva: d.tipo_reserva ?? null,
+      consumoEstimado: d.consumo_estimado,
       estado: 'Pendiente'
     }
   })
-  return {
-    ...presentar(fila),
-    tipo_reserva: d.tipo_reserva ?? null,
-    consumo_estimado: d.consumo_estimado ?? null,
-    adelanto: calcularAdelanto(fila.cantidadPersonas)
-  }
+  return presentar(fila)
 }
 
 async function falloOperacion(id_reserva) {
@@ -80,15 +81,14 @@ export async function cambiarEstado(id, estado, motivoRechazo, administrador) {
   try {
     const fila = await prisma.reserva.update({
       where: { id_reserva, estado: 'Pendiente' },
-      data: { id_usuario, estado: estado === 'CONFIRMADA' ? 'Confirmada' : 'Cancelada' },
+      data: {
+        id_usuario,
+        estado: estado === 'CONFIRMADA' ? 'Confirmada' : 'Cancelada',
+        motivoRechazo: estado === 'RECHAZADA' ? motivo : null
+      },
       include
     })
-    // Datos para la notificación inmediata. No existen columnas para almacenarlos.
-    return {
-      ...presentar(fila),
-      motivo_rechazo: estado === 'RECHAZADA' ? motivo : null,
-      adelanto: calcularAdelanto(fila.cantidadPersonas)
-    }
+    return presentar(fila)
   } catch (error) {
     if (error.code === 'P2025') return falloOperacion(id_reserva)
     throw error

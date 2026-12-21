@@ -4,15 +4,16 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "node --test test/*.test.js",
     "dev": "node --watch --env-file=.env src/server.js",
     "start": "node --env-file=.env src/server.js",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:studio": "prisma studio",
-    "db:import-json": "node scripts/importar-reservas-json.js",
-    "db:admin": "node scripts/crear-admin.js"
+    "db:admin": "node scripts/crear-admin.js",
+    "db:seed": "node scripts/carta.js",
+    "db:check": "node scripts/comprobar.js"
   },
   "keywords": [],
   "author": "",
@@ -29,6 +30,8 @@
     "pg": "^8.16.3"
   },
   "devDependencies": {
-    "prisma": "^7.10.1"
+    "prisma": "^7.10.1",
+    "@electric-sql/pglite": "0.4.3",
+    "@electric-sql/pglite-socket": "0.1.3"
   }
 }

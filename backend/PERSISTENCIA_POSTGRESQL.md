@@ -1,118 +1,45 @@
-# Persistencia de reservas con PostgreSQL y Prisma
+# Diseño y comprobación de la base de datos
 
-Esta versión reemplaza el almacenamiento principal en `data/reservas.json` por PostgreSQL. El archivo JSON se conserva como respaldo y como fuente para una importación inicial de reservas antiguas.
+## Qué se guarda
 
-## 1. Preparar PostgreSQL
+La carta y las solicitudes se leen desde PostgreSQL. El cliente pide los datos a Express y Prisma realiza las consultas. La revisión de los directorios src no encontró solicitudes a MockAPI ni reservas persistidas en localStorage o sessionStorage. Se retiraron de la copia los scripts de carga de MockAPI, el importador JSON y el sembrador antiguo que requería seis tablas. El panel mantiene el token en memoria. Recargarlo puede requerir volver a iniciar sesión.
 
-En pgAdmin, crea una base de datos llamada `salvaje_restobar`.
-
-En `backend/.env`, configura la cadena de conexión con tus propios datos. Ejemplo para PostgreSQL local:
-
-```env
-DATABASE_URL="postgresql://postgres:TU_PASSWORD@localhost:5432/salvaje_restobar?schema=public"
-```
-
-No compartas el archivo `.env` ni subas sus credenciales a GitHub. Si no existe `backend/.env`, copia `.env.example` y completa los valores.
-
-## 2. Instalar y generar Prisma Client
-
-Abre una terminal dentro de la carpeta `backend` y ejecuta:
-
-```bash
-npm install
-npm run db:generate
-```
-
-El backend está escrito en JavaScript ESM. Por eso el esquema usa el generador JavaScript `prisma-client-js`; la conexión PostgreSQL de Prisma 7 se realiza mediante `@prisma/adapter-pg`.
-
-## 3. Aplicar la migración
-
-Con PostgreSQL iniciado y `DATABASE_URL` configurado, ejecuta:
-
-```bash
-npm run db:migrate
-```
-
-Este comando aplica las migraciones ubicadas en `prisma/migrations` y crea las tablas que declara `schema.prisma`.
-
-Para aplicar únicamente migraciones ya creadas en otro entorno:
-
-```bash
-npm run db:deploy
-```
-
-## 4. Importar las reservas antiguas
-
-Si todavía conservas `backend/data/reservas.json`, ejecuta:
-
-```bash
-npm run db:import-json
-```
-
-El proceso importa las reservas a PostgreSQL, relaciona cada reserva con un cliente por su teléfono y conserva los identificadores antiguos. Es idempotente: puede volver a ejecutarse sin duplicar las reservas que ya existen. El archivo JSON no se elimina ni se modifica.
-
-Si no necesitas los datos antiguos, puedes omitir este paso.
-
-## 5. Iniciar el backend
-
-```bash
-npm run dev
-```
-
-El servidor comprueba la conexión con PostgreSQL antes de empezar a escuchar en el puerto 3001. Si la base de datos no está disponible o la cadena de conexión es incorrecta, no iniciará.
-
-## 6. Operaciones de la API
-
-Todas las rutas se encuentran bajo `http://localhost:3001/api`.
-
-| Operación | Método y ruta | Acceso |
+| Tabla | Claves y dependencias funcionales | Decisión |
 |---|---|---|
-| Registrar reserva | `POST /reservas` | Público |
-| Listar reservas | `GET /reservas` | Administrador |
-| Confirmar o rechazar | `PATCH /reservas/:id/estado` | Administrador |
-| Eliminar reserva pendiente | `DELETE /reservas/:id` | Administrador |
+| usuarios | id_usuario y usuario son claves candidatas. Cada una determina nombre, hash y activo. | El usuario de acceso es único. El nombre visible puede repetirse. |
+| reservas | id_reserva determina el contacto, teléfono, fecha, hora, cantidad, tipo, consumo, estado, registro, motivo e id_usuario. | El contacto describe esa solicitud. Un teléfono puede ser compartido y no se trata como identificador del cliente. |
+| productos | id_producto determina nombre, descripción, categoría, precio, imagen y disponibilidad. | La categoría es un texto controlado. No hay datos adicionales que dependan de esa categoría dentro de la fila. |
 
-El listado, la actualización y la eliminación requieren el encabezado `Authorization: Bearer TOKEN`, obtenido desde `POST /auth/login`.
+Un administrador puede procesar muchas reservas. La clave externa reservas.id_usuario permite NULL para las pendientes. No se duplica el nombre del administrador. El estado Cancelada de PostgreSQL corresponde a RECHAZADA en la API. El adelanto se calcula al consultar según la cantidad de personas. Si se necesita conservar el importe histórico de un pago, hará falta modelar ese hecho por separado.
 
-### Ejemplo para registrar una reserva
+## Normalización
 
-```json
-{
-  "nombre_cliente": "Juan Pérez",
-  "telefono": "999999999",
-  "tipo_reserva": "PAREJA",
-  "fecha": "2027-01-10",
-  "hora": "19:00",
-  "cantidad_personas": 2,
-  "consumo_estimado": 120
-}
-```
+| Forma | Evaluación bajo las reglas conocidas |
+|---|---|
+| 1FN | Cada columna guarda un valor del dominio correspondiente. La descripción es texto de presentación. No se usa como una lista de ingredientes que deban consultarse individualmente. |
+| 2FN | Todas las claves candidatas identificadas constan de una columna. No hay una parte de la clave de la que pueda depender un atributo. |
+| 3FN | No se identifican dependencias transitivas entre atributos no clave. El precio pertenece al producto y el consumo a la solicitud. Se asume que un teléfono no determina un nombre. |
+| FNBC | Los determinantes de las dependencias funcionales no triviales identificadas son claves candidatas. Esta conclusión cambia si se añaden otras reglas de negocio. |
+| 4FN | No se observan conjuntos independientes de valores múltiples por registro. Si un plato admitiera varias fotos y varios ingredientes consultables, convendría guardar cada relación por separado. |
+| 5FN | No se identificó una dependencia de reunión adicional que justifique descomponer estas relaciones. La estructura sola no demuestra todas las reglas posibles de negocio. |
 
-### Ejemplo para confirmar una reserva
+Separar categorías tendría sentido si se almacenaran atributos comunes como orden, foto o descripción de cada grupo. Repetir el nombre de una categoría, por sí solo, no exige otra tabla. El filtro del servicio y el CHECK deben mantenerse coordinados.
 
-```json
-{
-  "estado": "CONFIRMADA"
-}
-```
+## Acceso y reglas de negocio
 
-### Ejemplo para rechazar una reserva
+| Operación | Acceso y comprobación |
+|---|---|
+| GET /api/categorias y /api/productos | Público. Solo se muestran los grupos configurados que tienen productos. |
+| POST /api/reservas | Público. El servidor valida el celular, fecha desde mañana en Lima, horario, cantidad de 1 a 10 y dos personas para PAREJA. El formulario exige tipo y consumo. El servidor admite omitirlos por compatibilidad. |
+| GET /api/reservas | Requiere token válido y usuario activo. |
+| PATCH /api/reservas/:id/estado | Solo se procesa una pendiente. El rechazo exige motivo de hasta 300 caracteres. La condición del estado se evalúa en la escritura. |
+| DELETE /api/reservas/:id | El administrador solo puede borrar pendientes. Devuelve 204 sin cuerpo. Una ya procesada devuelve 409 y una inexistente devuelve 404. |
+| POST /api/auth/logout | Revoca la sesión del proceso. Un token cerrado vuelve a recibir 401. |
 
-```json
-{
-  "estado": "RECHAZADA",
-  "motivo_rechazo": "No hay mesas disponibles para ese horario."
-}
-```
+Se usa bcrypt para las contraseñas y JWT con HS256 y vencimiento. El servidor comprueba la sesión y el usuario en cada ruta protegida. Hay límite de intentos de acceso por IP. La simulación de avisos registra solo el identificador y el estado en consola. No se envían mensajes reales. El mecanismo de sesiones sirve para una sola instancia local. Reiniciarla invalida las sesiones. Para producción quedan pendientes la gestión compartida de sesiones, los límites de solicitudes públicas, HTTPS y una política de retención de datos. La disponibilidad de mesas sigue siendo una decisión manual.
 
-La eliminación solo está permitida para reservas pendientes. Las reservas confirmadas o rechazadas se conservan como historial.
+## Evidencia y alcance
 
-## 7. Qué cambió en el código
+El comando npm test dentro del backend inicia PostgreSQL temporal con PGlite, carga las migraciones SQL, genera datos ficticios y usa Express, Prisma y solicitudes HTTP locales. No escribe en la base indicada en el .env. Comprueba una fila previa, la doble carga del catálogo, los filtros, las validaciones, la persistencia de decisiones, la eliminación y el cierre de sesión. Es una prueba funcional local, no una certificación de seguridad ni una prueba de concurrencia de producción.
 
-- `src/lib/prisma.js`: instancia única de Prisma Client con el adaptador PostgreSQL.
-- `src/services/reservas.service.js`: operaciones asíncronas sobre PostgreSQL, transacciones y conversión al formato que ya consume React.
-- `src/controllers/reservas.controller.js`: controladores asíncronos.
-- `src/routes/api.routes.js`: rutas CRUD de reservas.
-- `src/server.js`: conexión a PostgreSQL antes de iniciar el servidor y cierre de la conexión al salir.
-- `scripts/importar-reservas-json.js`: importación de datos antiguos.
-- `prisma.config.ts`: configuración que utiliza Prisma CLI para leer `DATABASE_URL`.
+La base inicial y la ampliación se prueban ejecutando su SQL. La conciliación del historial de Prisma depende del servidor de cada equipo. No se trasladaron los datos personales ni las claves del ZIP original.

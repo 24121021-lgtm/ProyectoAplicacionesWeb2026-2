@@ -136,11 +136,12 @@ export function validarReserva(datos) {
 
   if (
     !Number.isFinite(consumo) ||
-    consumo < REGLAS_RESERVA.CONSUMO_MINIMO
+    consumo < REGLAS_RESERVA.CONSUMO_MINIMO || consumo > 99999999.99 ||
+    !/^\d+(?:\.\d{1,2})?$/.test(String(datos.consumo_estimado))
   ) {
 
     errores.consumo_estimado =
-      'El consumo estimado debe ser como mínimo S/ 1.'
+      'Ingresa entre S/ 1 y S/ 99 999 999,99 con hasta dos decimales.'
 
   }
 
