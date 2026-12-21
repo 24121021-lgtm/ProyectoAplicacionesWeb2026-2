@@ -25,7 +25,7 @@ function CartaDigital() {
   const [busqueda, setBusqueda] = useState('')
   const [categoriaSeleccionada, setCategoriaSeleccionada] = useState('')
 
-  // Consultar MockAPI
+  // Consultar el catálogo desde el backend propio (PostgreSQL + Prisma).
 
   useEffect(() => {
 
@@ -56,8 +56,7 @@ function CartaDigital() {
 
               id_categoria_padre:
                 categoria.id_categoria_padre == null ||
-                categoria.id_categoria_padre === '' ||
-                Number(categoria.id_categoria_padre) === 0
+                categoria.id_categoria_padre === ''
                   ? null
                   : categoria.id_categoria_padre
 

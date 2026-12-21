@@ -20,7 +20,7 @@ function Carta({ categorias, productos }) {
 
     return productos
       .filter(producto =>
-        Number(producto.id_categoria) === Number(idCategoria) &&
+        String(producto.id_categoria) === String(idCategoria) &&
         producto.activo === true
       )
       .sort((a, b) =>
@@ -34,7 +34,7 @@ function Carta({ categorias, productos }) {
     return categoriasComidas.filter(
       categoria =>
         categoria.id_categoria_padre != null &&
-        Number(categoria.id_categoria_padre) === Number(idCategoria)
+        String(categoria.id_categoria_padre) === String(idCategoria)
     )
 
   }

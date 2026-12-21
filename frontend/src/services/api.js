@@ -1,24 +1,26 @@
-export const API_URL = import.meta.env.VITE_API_URL?.replace(/\/+$/, '')
+const BACKEND_URL = (
+  import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001/api'
+).replace(/\/+$/, '')
+
+export const API_URL = BACKEND_URL
 
 export async function solicitarAPI(endpoint, opciones = {}) {
+  const ruta = String(endpoint).replace(/^\/+/, '')
 
-  if (!API_URL) {
-    throw new Error('La URL de la API no está configurada')
-  }
+  let respuesta
 
-  const respuesta = await fetch(`${API_URL}/${endpoint}`, {
-    ...opciones,
-    headers: {
-      ...(opciones.body
-        ? { 'Content-Type': 'application/json' }
-        : {}),
-      ...opciones.headers
-    }
-  })
-
-  if (!respuesta.ok) {
+  try {
+    respuesta = await fetch(`${API_URL}/${ruta}`, {
+      ...opciones,
+      headers: {
+        Accept: 'application/json',
+        ...(opciones.body ? { 'Content-Type': 'application/json' } : {}),
+        ...opciones.headers
+      }
+    })
+  } catch {
     throw new Error(
-      `Error en la solicitud: ${respuesta.status}`
+      'No se pudo conectar con el backend. Comprueba que el servidor esté iniciado en http://localhost:3001.'
     )
   }
 
@@ -26,5 +28,20 @@ export async function solicitarAPI(endpoint, opciones = {}) {
     return null
   }
 
-  return await respuesta.json()
+  const contenidoTipo = respuesta.headers.get('content-type') || ''
+  const resultado = contenidoTipo.includes('application/json')
+    ? await respuesta.json().catch(() => null)
+    : null
+
+  if (!respuesta.ok) {
+    throw new Error(
+      resultado?.mensaje || `La API respondió con el estado ${respuesta.status}.`
+    )
+  }
+
+  if (!contenidoTipo.includes('application/json')) {
+    throw new Error('El backend devolvió una respuesta que no es JSON.')
+  }
+
+  return resultado
 }

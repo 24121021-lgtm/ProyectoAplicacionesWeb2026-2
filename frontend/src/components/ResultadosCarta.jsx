@@ -38,8 +38,8 @@ function ResultadosCarta({
 
           {!categoriasTipo.some(categoria =>
             productos.some(producto =>
-              Number(producto.id_categoria) ===
-              Number(categoria.id_categoria)
+              String(producto.id_categoria) ===
+              String(categoria.id_categoria)
             )
           ) && (
 
@@ -53,8 +53,8 @@ function ResultadosCarta({
 
             const productosCategoria = productos
               .filter(producto =>
-                Number(producto.id_categoria) ===
-                Number(categoria.id_categoria)
+                String(producto.id_categoria) ===
+                String(categoria.id_categoria)
               )
               .sort((a, b) =>
                 a.orden_visualizacion - b.orden_visualizacion

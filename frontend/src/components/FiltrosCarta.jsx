@@ -19,8 +19,8 @@ function FiltrosCarta({
 
     const padre = categoriasActivas.find(
       item =>
-        Number(item.id_categoria) ===
-        Number(categoria.id_categoria_padre)
+        String(item.id_categoria) ===
+        String(categoria.id_categoria_padre)
     )
 
     return padre

@@ -27,7 +27,7 @@ export async function obtenerCategoriaPorId(idCategoria) {
 
   return categorias.find(
     categoria =>
-      Number(categoria.id_categoria) === Number(idCategoria)
+      String(categoria.id_categoria) === String(idCategoria)
   )
 
 }
@@ -40,7 +40,7 @@ export async function obtenerSubcategorias(idCategoriaPadre) {
   return categorias.filter(
     categoria =>
       categoria.id_categoria_padre != null &&
-      Number(categoria.id_categoria_padre) === Number(idCategoriaPadre) &&
+      String(categoria.id_categoria_padre) === String(idCategoriaPadre) &&
       categoria.activo === true
   )
 

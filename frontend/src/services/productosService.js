@@ -38,7 +38,7 @@ export async function obtenerProductosPorCategoria(idCategoria) {
 
   return productos.filter(
     producto =>
-      Number(producto.id_categoria) === Number(idCategoria) &&
+      String(producto.id_categoria) === String(idCategoria) &&
       producto.activo === true
   )
 
@@ -51,7 +51,7 @@ export async function obtenerProductoPorId(idProducto) {
 
   return productos.find(
     producto =>
-      Number(producto.id_producto) === Number(idProducto)
+      String(producto.id_producto) === String(idProducto)
   )
 
 }

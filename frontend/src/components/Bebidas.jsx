@@ -15,7 +15,7 @@ function Bebidas({ categorias, productos }) {
 
     return productos
       .filter(producto =>
-        Number(producto.id_categoria) === Number(idCategoria) &&
+        String(producto.id_categoria) === String(idCategoria) &&
         producto.activo === true
       )
       .sort((a, b) =>
