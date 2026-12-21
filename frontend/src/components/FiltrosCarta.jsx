@@ -42,7 +42,7 @@ function FiltrosCarta({
           </p>
 
           <h2 className="text-3xl font-bold md:text-4xl">
-            Encuentra tu plato favorito
+            Encuentra tu favorito
           </h2>
 
           <p className="mt-3 text-sm opacity-80">
@@ -67,7 +67,7 @@ function FiltrosCarta({
             <input
               id="buscar-producto"
               type="search"
-              placeholder="Ejemplo: pasta, lomo, ensalada..."
+              placeholder="Ejemplo: lomo saltado, spaghetti, sopa..."
               value={busqueda}
               onChange={evento =>
                 setBusqueda(evento.target.value)
@@ -101,7 +101,7 @@ function FiltrosCarta({
                 Todas las categorías
               </option>
 
-              <optgroup label="Comidas">
+              <optgroup label="Comidas y postres">
 
                 {categoriasActivas
                   .filter(categoria =>
@@ -120,7 +120,7 @@ function FiltrosCarta({
 
               </optgroup>
 
-              <optgroup label="Bebidas">
+              <optgroup label="Bebidas sin alcohol">
 
                 {categoriasActivas
                   .filter(categoria =>
